@@ -5,7 +5,7 @@ A JavaFX desktop app for local, offline speech and audio generation. It has four
 | Tab | Service interface | Implementations |
 | --- | --- | --- |
 | Speech to Text | `SpeechToTextService` | `WhistleSpeechToTextService` |
-| Text to Speech | `TextToSpeechService` | `KokoroTextToSpeechService`, `SupertonicTextToSpeechService`, `PocketTextToSpeechService`, `PiperTextToSpeechService` |
+| Text to Speech | `TextToSpeechService` | `KokoroTextToSpeechService`, `SupertonicTextToSpeechService`, `PocketTextToSpeechService`, `PiperTextToSpeechService`, Tiny-Voca Arabic models |
 | Voice Cloning | `VoiceCloningService` | `PocketVoiceCloningService`, `ChatterboxVoiceCloningService` |
 | Music & Sound Effects | `AudioGenerationService` | `MusicGenSmallService`, `StableAudioService` (Small SFX and Small Music) |
 
@@ -18,6 +18,8 @@ A JavaFX desktop app for local, offline speech and audio generation. It has four
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (Supertone) | TTS | Official ONNX | 31 languages | Model: OpenRAIL-M (use-based restrictions). Sample code: MIT |
 | [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) (Kyutai) | TTS + cloning | [ONNX export](https://huggingface.co/KevinAHM/pocket-tts-onnx) (int8). Voices from [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) | English, French, German, Spanish, Italian, Portuguese; 27 voices | CC-BY-4.0 (attribution required) |
 | [Piper](https://huggingface.co/rhasspy/piper-voices) | TTS | Official ONNX voices (medium quality) | 14 US and GB English voices | Repository: MIT. Each voice also carries its training dataset's license; see below |
+| [Tiny-Voca Arabic](https://huggingface.co/oddadmix/tiny-voca-arabic) | TTS | Official ONNX | Modern Standard Arabic; one synthetic voice | Apache 2.0 |
+| [Tiny-Voca Arabic code-switching](https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching) | TTS | Official ONNX | Arabic with English words; synthetic female and male voices | Apache 2.0 |
 | [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI) | Cloning | [ONNX export](https://huggingface.co/onnx-community/chatterbox-ONNX) (4-bit LM) | English | MIT |
 | [MusicGen Small](https://huggingface.co/facebook/musicgen-small) (Meta) | Background music | [Xenova ONNX export](https://huggingface.co/Xenova/musicgen-small), int8 text encoder/decoder, FP32 EnCodec | English prompts; instrumental music, 32 kHz mono | Weights: **CC-BY-NC-4.0 (non-commercial, attribution)**. AudioCraft code: MIT |
 | [Stable Audio 3 Small SFX / Music](https://huggingface.co/stabilityai/stable-audio-3-optimized) (Stability AI) | Sound effects / background music | Official experimental ONNX, FP16 DiT + SAME-S codec + T5Gemma | English prompts, 44.1 kHz stereo downmixed to mono | **Stability AI Community License** (commercial registration and revenue restrictions); text encoder: **Gemma Terms of Use** |
@@ -41,6 +43,8 @@ Other components:
 | Component | Purpose | License |
 | --- | --- | --- |
 | [misaki](https://github.com/hexgrad/misaki) dictionaries | Pronunciations for Kokoro and Piper (downloaded) | Apache 2.0 |
+| [CATT](https://github.com/abjadai/catt) | Arabic diacritization for Tiny-Voca (ONNX models downloaded) | Apache 2.0 |
+| [dizione](https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching) data | English pronunciation lexicon and G2P weights for Tiny-Voca (downloaded) | Apache 2.0 |
 | [ONNX Runtime](https://onnxruntime.ai/) for Java | Runs the models | MIT |
 | DirectML ([Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML)) | Optional GPU runtime (downloaded) | Microsoft DirectML license (redistributable) |
 | JavaFX | UI | GPL 2.0 with Classpath Exception |
@@ -61,6 +65,7 @@ You only need Java 17+ and Maven. There is no Python, espeak, CUDA or separate r
   - BPE (Chatterbox, Stable Audio T5Gemma) and SentencePiece (Pocket, MusicGen T5) tokenizers
   - SafeTensors and NumPy `.npy` readers
   - English grapheme-to-phoneme conversion, with a misaki-to-espeak phoneme mapping for Piper
+  - Arabic Tiny-Voca text front end, CATT diacritizer inference, and code-switching English G2P
 - Model files are downloaded from Hugging Face the first time each model is used. They are cached in `~/.stt-tts/models`.
 
 | Model | Download size |
@@ -70,6 +75,8 @@ You only need Java 17+ and Maven. There is no Python, espeak, CUDA or separate r
 | Supertonic 3 | ~400 MB |
 | Pocket TTS (int8) | ~120 MB per language (French ~290 MB), plus 38 MB for the cloning encoder |
 | Piper | ~63 MB per voice (dictionaries shared with Kokoro) |
+| Tiny-Voca Arabic | ~21 MB acoustic model + ~86 MB CATT diacritizer |
+| Tiny-Voca Arabic code-switching | ~22 MB acoustic model + ~86 MB CATT diacritizer, ~5 MB English lexicon/G2P |
 | Chatterbox (4-bit language model) | ~1.5 GB |
 | MusicGen Small | ~630 MB |
 | Stable Audio 3, first variant | ~1.7 GB; ~210 MB extra disk cache for the prepared FP32 codec |
@@ -82,6 +89,7 @@ You only need Java 17+ and Maven. There is no Python, espeak, CUDA or separate r
   - Cloning takes a reference recording of up to 30 s; about 10 s is recommended. The language is chosen in the cloning tab.
   - Pocket ignores the speed setting.
 - **Piper** applies speed through `length_scale`. Multi-speaker voices are not included.
+- **Tiny-Voca Arabic** is a compact 24 kHz Modern Standard Arabic voice; **Tiny-Voca Arabic code-switching** adds English words and female/male voices. Both use CATT diacritization and run locally in ONNX Runtime; no Python install is needed. The code-switching model downloads its English lexicon and G2P weights on first use. Both models use synthetic training speech; disclose generated audio to listeners.
 - **Chatterbox** is listed after Pocket because loading it takes about 1.5 minutes. After that, a clone takes ~12 s on the CPU.
   - Only Chatterbox supports the emotion *exaggeration* slider; the slider is hidden for other engines.
   - The reference is truncated to 10 s.
@@ -188,12 +196,13 @@ java -jar target/stt-tts-*-jar-with-dependencies.jar
 ```
 mvn verify                                                       # unit tests
 mvn test -Dtest=ModelsIntegrationTest -Dstttts.integration=true  # real models (add -Dstttts.device=gpu for DirectML)
+mvn test -Dtest=TinyVocaModelsIntegrationTest -Dstttts.integration=true # real Arabic and code-switching models
 mvn test -Dtest=MusicGenIntegrationTest,StableAudioIntegrationTest -Dstttts.integration=true
 mvn test -Dtest=McpModelsIntegrationTest -Dstttts.integration=true  # real speech/music/SFX through HTTP MCP
 mvn test -Dtest=GenerationUiTest -Dstttts.ui=true                   # FXML, settings, MCP toggle, shared worker; desktop required
 ```
 
-The integration test downloads every model. It synthesizes speech with Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone), then checks that Whistle transcribes it back correctly. The Chatterbox test runs twice to measure the warm (already loaded) timing.
+The speech integration tests download their models and synthesize speech. The main model test checks Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone) by transcribing with Whistle. The Tiny-Voca test synthesizes Arabic and Arabic/English code-switching speech with the published ONNX models. The Chatterbox test runs twice to measure the warm (already loaded) timing.
 
 Audio-generation integration tests download their models and check sample rate, requested duration, finite non-silent PCM and (MusicGen) seed repeatability. They are structural tests, not a judgment of music quality or prompt adherence. Running them implies accepting the respective model licenses.
 
@@ -215,6 +224,7 @@ net.talaatharb.stttts
 ├── tts/supertonic/               Supertonic 3
 ├── tts/pocket/                   Pocket TTS engine (shared with cloning), SentencePiece, SafeTensors, NumPy
 ├── tts/piper/                    Piper + misaki-to-espeak phoneme mapping
+├── tts/tinyvoca/                 Tiny-Voca Arabic/code-switching, CATT diacritizer and English G2P
 ├── cloning/pocket/               Pocket TTS voice cloning
 ├── cloning/chatterbox/           Chatterbox + pure Java BPE tokenizer, hybrid CPU/GPU decoder
 ├── generation/musicgen/          MusicGen autoregressive sampling and EnCodec decoding

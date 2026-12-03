@@ -1,0 +1,20 @@
+Tiny-Voca Arabic models
+
+The Tiny-Voca Arabic and Arabic code-switching ONNX models are downloaded from:
+https://huggingface.co/oddadmix/tiny-voca-arabic
+https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching
+Model weights, model cards, and Tiny-Voca architecture are Apache-2.0 licensed.
+The original Tiny-Voca architecture and training code are by Muhammed Nazeem:
+https://github.com/n4ze3m/tiny-voca
+
+CATT Arabic diacritizer
+
+The CATT ONNX diacritizer is downloaded from the v2 release of:
+https://github.com/abjadai/catt
+CATT and its ONNX models are Apache-2.0 licensed. CATT is by Abjad AI.
+
+English code-switching text front end
+
+The lexicon and G2P weights are downloaded from:
+https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching
+The Tiny-Voca code-switching front-end assets are Apache-2.0 licensed.

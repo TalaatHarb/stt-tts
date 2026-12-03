@@ -25,6 +25,8 @@ import net.talaatharb.stttts.tts.kokoro.KokoroTextToSpeechService;
 import net.talaatharb.stttts.tts.piper.PiperTextToSpeechService;
 import net.talaatharb.stttts.tts.pocket.PocketTextToSpeechService;
 import net.talaatharb.stttts.tts.supertonic.SupertonicTextToSpeechService;
+import net.talaatharb.stttts.tts.tinyvoca.CattDiacritizer;
+import net.talaatharb.stttts.tts.tinyvoca.TinyVocaTextToSpeechService;
 
 /** Guice wiring for the application. */
 public class AppModule extends AbstractModule {
@@ -55,8 +57,11 @@ public class AppModule extends AbstractModule {
     @Singleton
     List<TextToSpeechService> textToSpeechServices(KokoroTextToSpeechService kokoro,
             SupertonicTextToSpeechService supertonic, PiperTextToSpeechService piper,
-            PocketTextToSpeechService pocket) {
-        return List.of(kokoro, supertonic, pocket, piper);
+            PocketTextToSpeechService pocket, ModelStore store, HuggingFaceDownloader downloader) {
+        CattDiacritizer catt = new CattDiacritizer(store.directory("tiny-voca").resolve("catt"));
+        return List.of(kokoro, supertonic, pocket, piper,
+                new TinyVocaTextToSpeechService(store, downloader, catt, false),
+                new TinyVocaTextToSpeechService(store, downloader, catt, true));
     }
 
     /** Voice cloning engines in the order they are offered in the UI. */
