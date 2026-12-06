@@ -35,6 +35,7 @@ class TinyVocaTextToSpeechServiceTest {
                             zip.write(new byte[] {1, 2, 3});
                             zip.closeEntry();
                         }
+
                     }
                 } else {
                     Files.writeString(file.target(), "test asset");
@@ -59,5 +60,39 @@ class TinyVocaTextToSpeechServiceTest {
             assertTrue(arabic.isInstalled());
             assertTrue(codeSwitching.isInstalled());
         }
+    }
+
+    @Test
+    void englishModelInstallsWithoutCattAndSharesEnglishAssets() throws Exception {
+        ModelStore store = new ModelStore(temp);
+        HuggingFaceDownloader downloader = new HuggingFaceDownloader() {
+            @Override
+            public void download(RemoteFile file, ProgressListener progress) throws IOException {
+                assertNotNull(file.repo(), "English must not download CATT");
+                Files.createDirectories(file.target().getParent());
+                Files.writeString(file.target(), "asset");
+            }
+        };
+        CattDiacritizer catt = new CattDiacritizer(store.directory("tiny-voca").resolve("catt"));
+        try (TextToSpeechService english = new TinyVocaTextToSpeechService(store, downloader, catt,
+                TinyVocaTextToSpeechService.Model.ENGLISH);
+                TextToSpeechService mixed = new TinyVocaTextToSpeechService(store, downloader, catt, true)) {
+            assertFalse(english.isInstalled());
+            english.install(ProgressListener.NONE);
+            assertTrue(english.isInstalled());
+            assertEquals(List.of("a000", "am6", "nf2", "nm2", "sf1", "sm3", "pf4", "pm2"),
+                    english.voices().stream().map(v -> v.id()).toList());
+            assertEquals(List.of("en"), english.languages().stream().map(Language::code).toList());
+            assertTrue(Files.isRegularFile(store.directory("tiny-voca-arabic-code-switching")
+                    .resolve("phonemizer").resolve("g2p.npz")));
+            assertFalse(mixed.isInstalled());
+        }
+    }
+
+    @Test
+    void normalizesEnglishNumbersBeforePhonemization() {
+        assertEquals("Costs twenty one dollars and three point five percent.",
+                TinyVocaFrontend.normalizeEnglish("Costs $21 & 3.5%."));
+        assertEquals("The twenty second of May", TinyVocaFrontend.normalizeEnglish("The 22nd of May"));
     }
 }

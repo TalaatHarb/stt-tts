@@ -1,8 +1,9 @@
-Tiny-Voca Arabic models
+Tiny-Voca models
 
-The Tiny-Voca Arabic and Arabic code-switching ONNX models are downloaded from:
+The Tiny-Voca Arabic, Arabic code-switching and English ONNX models are downloaded from:
 https://huggingface.co/oddadmix/tiny-voca-arabic
 https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching
+https://huggingface.co/oddadmix/tiny-voca-english
 Model weights, model cards, and Tiny-Voca architecture are Apache-2.0 licensed.
 The original Tiny-Voca architecture and training code are by Muhammed Nazeem:
 https://github.com/n4ze3m/tiny-voca
@@ -18,3 +19,39 @@ English code-switching text front end
 The lexicon and G2P weights are downloaded from:
 https://huggingface.co/oddadmix/tiny-voca-arabic-code-switching
 The Tiny-Voca code-switching front-end assets are Apache-2.0 licensed.
+
+The pronunciation lexicon is derived from CMUdict:
+
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

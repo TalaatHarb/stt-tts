@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.talaatharb.stttts.model.ProgressListener;
+import net.talaatharb.stttts.tts.kokoro.EnglishG2P;
 
 /** Java text front end for the Arabic and Arabic/English Tiny-Voca exports. */
 final class TinyVocaFrontend implements AutoCloseable {
@@ -32,17 +33,18 @@ final class TinyVocaFrontend implements AutoCloseable {
     private final Map<String, Integer> ids;
     private final Map<String, String> lexicon = new HashMap<>();
     private final DizioneG2P g2p;
-    private final boolean codeSwitching;
+    private final TinyVocaTextToSpeechService.Model model;
 
     TinyVocaFrontend(CattDiacritizer diacritizer, List<String> symbols, Path lexiconFile, Path g2pConfig,
-            Path g2pWeights, boolean codeSwitching) throws IOException {
+            Path g2pWeights, TinyVocaTextToSpeechService.Model model) throws IOException {
         this.diacritizer = diacritizer;
-        this.codeSwitching = codeSwitching;
+        this.model = model;
         this.ids = new LinkedHashMap<>();
         for (int i = 0; i < symbols.size(); i++) {
             ids.put(symbols.get(i), i);
         }
-        this.g2p = codeSwitching ? DizioneG2P.load(g2pConfig, g2pWeights) : null;
+        this.g2p = model != TinyVocaTextToSpeechService.Model.ARABIC
+                ? DizioneG2P.load(g2pConfig, g2pWeights) : null;
         if (lexiconFile != null && Files.isRegularFile(lexiconFile)) {
             try (BufferedReader reader = Files.newBufferedReader(lexiconFile, StandardCharsets.UTF_8)) {
                 String line;
@@ -59,6 +61,9 @@ final class TinyVocaFrontend implements AutoCloseable {
     }
 
     Sequence phonemize(String text, ProgressListener progress) throws IOException, ai.onnxruntime.OrtException {
+        if (model == TinyVocaTextToSpeechService.Model.ENGLISH) {
+            return phonemizeEnglish(text, progress);
+        }
         List<Long> tokens = new ArrayList<>();
         List<Long> stress = new ArrayList<>();
         add(tokens, stress, "<bos>", 0);
@@ -105,7 +110,7 @@ final class TinyVocaFrontend implements AutoCloseable {
                     List<String> phones = arabicPhones(diacritizer.diacritize(part, progress), phraseStart, true);
                     appendPhones(tokens, stress, phones);
                 } else if (isEnglish(part)) {
-                    if (!codeSwitching) {
+                    if (model == TinyVocaTextToSpeechService.Model.ARABIC) {
                         previousWord = false;
                         continue;
                     }
@@ -126,7 +131,7 @@ final class TinyVocaFrontend implements AutoCloseable {
         add(tokens, stress, "<eos>", 0);
         if (tokens.size() <= 2) {
             throw new IllegalArgumentException("Nothing to synthesize: enter pronounceable Arabic text"
-                    + (codeSwitching ? " or English text" : ""));
+                    + (model == TinyVocaTextToSpeechService.Model.CODE_SWITCHING ? " or English text" : ""));
         }
         return new Sequence(toArray(tokens), toArray(stress));
     }
@@ -239,6 +244,54 @@ final class TinyVocaFrontend implements AutoCloseable {
             return List.of(pronunciation.trim().split("\\s+"));
         }
         return g2p.phonemize(key);
+    }
+
+    private Sequence phonemizeEnglish(String text, ProgressListener progress) {
+        List<Long> tokens = new ArrayList<>();
+        List<Long> stress = new ArrayList<>();
+        add(tokens, stress, "<bos>", 0);
+        Matcher words = Pattern.compile("[A-Za-z]+(?:['’][A-Za-z]+)*|[,\\.?!;:…]").matcher(normalizeEnglish(text));
+        boolean previousWord = false;
+        boolean spokeWord = false;
+        while (words.find()) {
+            progress.checkCancelled();
+            String part = words.group();
+            if (isPunctuation(part)) {
+                if (spokeWord) {
+                    addPunctuation(tokens, stress, part);
+                }
+                previousWord = false;
+            } else {
+                if (previousWord) {
+                    add(tokens, stress, "<sp>", 0);
+                }
+                appendPhones(tokens, stress, englishPhones(part));
+                spokeWord = true;
+                previousWord = true;
+            }
+            if (tokens.size() > 500) {
+                throw new IllegalArgumentException("Tiny-Voca can process at most 500 phonemes per request");
+            }
+        }
+        if (!spokeWord) {
+            throw new IllegalArgumentException("Nothing to synthesize: enter pronounceable English text");
+        }
+        add(tokens, stress, "<eos>", 0);
+        return new Sequence(toArray(tokens), toArray(stress));
+    }
+
+    static String normalizeEnglish(String text) {
+        String normalized = text.replace('’', '\'').replace("&", " and ").replace("%", " percent");
+        normalized = normalized.replaceAll("\\$(\\d+(?:,\\d{3})*(?:\\.\\d+)?)", "$1 dollars");
+        Matcher numbers = Pattern.compile("\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?(?:st|nd|rd|th)?"
+                + "|\\d+(?:\\.\\d+)?(?:st|nd|rd|th)?", Pattern.CASE_INSENSITIVE).matcher(normalized);
+        StringBuffer result = new StringBuffer();
+        while (numbers.find()) {
+            numbers.appendReplacement(result, Matcher.quoteReplacement(
+                    EnglishG2P.numberToWords(numbers.group().toLowerCase(Locale.ROOT))));
+        }
+        numbers.appendTail(result);
+        return result.toString().replaceAll("\\s+", " ").trim();
     }
 
     private static boolean isEnglishArticle(String text) {
@@ -420,7 +473,7 @@ final class TinyVocaFrontend implements AutoCloseable {
     }
 
     private String normalizeNumbers(String text) {
-        if (!codeSwitching) {
+        if (model != TinyVocaTextToSpeechService.Model.CODE_SWITCHING) {
             return expandNumbers(text);
         }
         Pattern englishNames = Pattern.compile(

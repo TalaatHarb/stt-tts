@@ -365,7 +365,7 @@ public class EnglishG2P {
     }
 
     /** Spells out integers, decimals, comma grouped numbers and ordinals (1st, 22nd). */
-    static String numberToWords(String token) {
+    public static String numberToWords(String token) {
         String suffix = "";
         String number = token;
         if (token.matches(".*\\d(st|nd|rd|th)$")) {

@@ -28,20 +28,22 @@ import net.talaatharb.stttts.service.SpeechServiceException;
 import net.talaatharb.stttts.service.TextToSpeechService;
 import net.talaatharb.stttts.service.Voice;
 
-/** Java/ONNX Runtime TTS for the two oddadmix Tiny-Voca Arabic models. */
+/** Java/ONNX Runtime TTS for the oddadmix Tiny-Voca models. */
 public final class TinyVocaTextToSpeechService implements TextToSpeechService {
+    public enum Model { ARABIC, CODE_SWITCHING, ENGLISH }
     private static final String ARABIC_REPO = "oddadmix/tiny-voca-arabic";
     private static final String ARABIC_REVISION = "a0123ed20dacf837d3fbfe686523bf563f4c5d84";
     private static final String CODE_SWITCH_REPO = "oddadmix/tiny-voca-arabic-code-switching";
     private static final String CODE_SWITCH_REVISION = "3b44d63ef4e4c81ba412dbeb81afed1ea909e807";
-    private static final String CATT_DIR = "tiny-voca/catt";
+    private static final String ENGLISH_REPO = "oddadmix/tiny-voca-english";
+    private static final String ENGLISH_REVISION = "fdc1245c29917d7fc71192ebf7103370ca2a3195";
     private static final int SAMPLE_RATE = 24_000;
     private static final int MAX_CHARS_PER_CHUNK = 120;
     private static final Language ARABIC = new Language("ar", "Arabic (Modern Standard)");
     private static final Language ENGLISH = new Language("en", "English");
     private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?؟…])\\s+");
 
-    private final boolean codeSwitching;
+    private final Model model;
     private final Path directory;
     private final Path cattDirectory;
     private final Path lexiconFile;
@@ -57,53 +59,87 @@ public final class TinyVocaTextToSpeechService implements TextToSpeechService {
 
     public TinyVocaTextToSpeechService(ModelStore store, HuggingFaceDownloader downloader, CattDiacritizer catt,
             boolean codeSwitching) {
-        this.codeSwitching = codeSwitching;
+        this(store, downloader, catt, codeSwitching ? Model.CODE_SWITCHING : Model.ARABIC);
+    }
+
+    public TinyVocaTextToSpeechService(ModelStore store, HuggingFaceDownloader downloader, CattDiacritizer catt,
+            Model model) {
+        this.model = java.util.Objects.requireNonNull(model);
         this.downloader = downloader;
         this.catt = catt;
-        this.directory = store.directory(codeSwitching ? "tiny-voca-arabic-code-switching" : "tiny-voca-arabic");
-        this.cattDirectory = store.directory(CATT_DIR);
-        this.lexiconFile = directory.resolve("phonemizer").resolve("lexicon.tsv");
-        this.g2pConfig = directory.resolve("phonemizer").resolve("g2p.json");
-        this.g2pWeights = directory.resolve("phonemizer").resolve("g2p.npz");
+        this.directory = store.directory(id());
+        this.cattDirectory = store.directory("tiny-voca").resolve("catt");
+        Path phonemizer = store.directory("tiny-voca-arabic-code-switching").resolve("phonemizer");
+        this.lexiconFile = phonemizer.resolve("lexicon.tsv");
+        this.g2pConfig = phonemizer.resolve("g2p.json");
+        this.g2pWeights = phonemizer.resolve("g2p.npz");
     }
 
     @Override
     public String id() {
-        return codeSwitching ? "tiny-voca-arabic-code-switching" : "tiny-voca-arabic";
+        return switch (model) {
+            case ARABIC -> "tiny-voca-arabic";
+            case CODE_SWITCHING -> "tiny-voca-arabic-code-switching";
+            case ENGLISH -> "tiny-voca-english";
+        };
     }
 
     @Override
     public String displayName() {
-        return codeSwitching ? "Tiny-Voca Arabic + English (code-switching)" : "Tiny-Voca Arabic (MSA)";
+        return switch (model) {
+            case ARABIC -> "Tiny-Voca Arabic (MSA)";
+            case CODE_SWITCHING -> "Tiny-Voca Arabic + English (code-switching)";
+            case ENGLISH -> "Tiny-Voca English";
+        };
     }
 
     @Override
     public String description() {
-        return codeSwitching
-                ? "Compact 24 kHz Arabic/English code-switching TTS; synthetic male and female voices. Apache-2.0."
-                : "Compact 24 kHz Modern Standard Arabic TTS; one synthetic voice. Apache-2.0.";
+        return switch (model) {
+            case ARABIC -> "Compact 24 kHz Modern Standard Arabic TTS; one synthetic voice. Apache-2.0.";
+            case CODE_SWITCHING -> "Compact 24 kHz Arabic/English code-switching TTS; synthetic male and female voices. Apache-2.0.";
+            case ENGLISH -> "Compact 24 kHz English TTS; eight synthetic voices. Apache-2.0.";
+        };
     }
 
     @Override
     public List<Language> languages() {
-        return codeSwitching ? List.of(ARABIC, ENGLISH) : List.of(ARABIC);
+        return switch (model) {
+            case ARABIC -> List.of(ARABIC);
+            case CODE_SWITCHING -> List.of(ARABIC, ENGLISH);
+            case ENGLISH -> List.of(ENGLISH);
+        };
     }
 
     @Override
     public List<Voice> voices() {
-        return codeSwitching
-                ? List.of(new Voice("arcs_female", "Female", null, "F"),
-                        new Voice("arcs_male", "Male", null, "M"))
-                : List.of(new Voice("a000", "MSA synthetic voice", "ar", null));
+        return switch (model) {
+            case ARABIC -> List.of(new Voice("a000", "MSA synthetic voice", "ar", null));
+            case CODE_SWITCHING -> List.of(new Voice("arcs_female", "Female", null, "F"),
+                    new Voice("arcs_male", "Male", null, "M"));
+            case ENGLISH -> List.of(new Voice("a000", "Assistant (female)", "en", "F"),
+                    new Voice("am6", "Assistant (male)", "en", "M"),
+                    new Voice("nf2", "News (female)", "en", "F"), new Voice("nm2", "News (male)", "en", "M"),
+                    new Voice("sf1", "Story (female)", "en", "F"), new Voice("sm3", "Story (male)", "en", "M"),
+                    new Voice("pf4", "Promo (female)", "en", "F"), new Voice("pm2", "Promo (male)", "en", "M"));
+        };
     }
 
     private List<RemoteFile> modelFiles() {
-        String repo = codeSwitching ? CODE_SWITCH_REPO : ARABIC_REPO;
-        String revision = codeSwitching ? CODE_SWITCH_REVISION : ARABIC_REVISION;
+        String repo = switch (model) {
+            case ARABIC -> ARABIC_REPO;
+            case CODE_SWITCHING -> CODE_SWITCH_REPO;
+            case ENGLISH -> ENGLISH_REPO;
+        };
+        String revision = switch (model) {
+            case ARABIC -> ARABIC_REVISION;
+            case CODE_SWITCHING -> CODE_SWITCH_REVISION;
+            case ENGLISH -> ENGLISH_REVISION;
+        };
         List<RemoteFile> files = new ArrayList<>();
         files.add(new RemoteFile(repo, revision, "onnx/model.onnx", directory.resolve("onnx").resolve("model.onnx")));
         files.add(new RemoteFile(repo, revision, "onnx/model.json", directory.resolve("onnx").resolve("model.json")));
-        if (codeSwitching) {
+        if (model != Model.ARABIC) {
             files.add(new RemoteFile(repo, revision, "phonemizer/lexicon.tsv", lexiconFile));
             files.add(new RemoteFile(repo, revision, "phonemizer/g2p.json", g2pConfig));
             files.add(new RemoteFile(repo, revision, "phonemizer/g2p.npz", g2pWeights));
@@ -113,13 +149,16 @@ public final class TinyVocaTextToSpeechService implements TextToSpeechService {
 
     @Override
     public boolean isInstalled() {
-        return HuggingFaceDownloader.allPresent(modelFiles()) && CattDiacritizer.isInstalled(cattDirectory);
+        return HuggingFaceDownloader.allPresent(modelFiles())
+                && (model == Model.ENGLISH || CattDiacritizer.isInstalled(cattDirectory));
     }
 
     @Override
     public void install(ProgressListener progress) throws IOException {
-        downloader.ensure(modelFiles(), progress.slice(0, 0.35));
-        catt.install(downloader, progress.slice(0.35, 1));
+        downloader.ensure(modelFiles(), progress.slice(0, model == Model.ENGLISH ? 1 : 0.35));
+        if (model != Model.ENGLISH) {
+            catt.install(downloader, progress.slice(0.35, 1));
+        }
     }
 
     @Override
@@ -170,9 +209,9 @@ public final class TinyVocaTextToSpeechService implements TextToSpeechService {
         }
         OrtSession loaded = Onnx.open(directory.resolve("onnx").resolve("model.onnx"));
         try {
-            frontend = new TinyVocaFrontend(catt, symbols, codeSwitching ? lexiconFile : null, g2pConfig, g2pWeights,
-                    codeSwitching);
-        } catch (RuntimeException e) {
+            frontend = new TinyVocaFrontend(catt, symbols, model == Model.ARABIC ? null : lexiconFile, g2pConfig,
+                    g2pWeights, model);
+        } catch (IOException | RuntimeException e) {
             Onnx.closeQuietly(loaded);
             throw e;
         }
@@ -220,7 +259,7 @@ public final class TinyVocaTextToSpeechService implements TextToSpeechService {
     }
 
     private String defaultVoice() {
-        return codeSwitching ? "arcs_female" : "a000";
+        return model == Model.CODE_SWITCHING ? "arcs_female" : "a000";
     }
 
     @Override
@@ -230,6 +269,8 @@ public final class TinyVocaTextToSpeechService implements TextToSpeechService {
         frontend = null;
         symbols = null;
         modelVoices = null;
-        catt.close();
+        if (model != Model.ENGLISH) {
+            catt.close();
+        }
     }
 }

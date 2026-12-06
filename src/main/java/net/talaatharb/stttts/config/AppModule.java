@@ -61,7 +61,8 @@ public class AppModule extends AbstractModule {
         CattDiacritizer catt = new CattDiacritizer(store.directory("tiny-voca").resolve("catt"));
         return List.of(kokoro, supertonic, pocket, piper,
                 new TinyVocaTextToSpeechService(store, downloader, catt, false),
-                new TinyVocaTextToSpeechService(store, downloader, catt, true));
+                new TinyVocaTextToSpeechService(store, downloader, catt, true),
+                new TinyVocaTextToSpeechService(store, downloader, catt, TinyVocaTextToSpeechService.Model.ENGLISH));
     }
 
     /** Voice cloning engines in the order they are offered in the UI. */
