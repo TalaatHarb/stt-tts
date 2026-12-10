@@ -1,10 +1,10 @@
 # STT-TTS Studio
 
-A JavaFX desktop app for local, offline speech and audio generation. It has four tabs; TTS, cloning and audio generation offer engine selectors:
+A JavaFX desktop app for local, offline speech and audio generation. All four tabs offer engine selectors:
 
 | Tab | Service interface | Implementations |
 | --- | --- | --- |
-| Speech to Text | `SpeechToTextService` | `WhistleSpeechToTextService` |
+| Speech to Text | `SpeechToTextService` | `WhistleSpeechToTextService`, `VoskSpeechToTextService`, `MoonshineSpeechToTextService`, `WhisperSpeechToTextService` |
 | Text to Speech | `TextToSpeechService` | `KokoroTextToSpeechService`, `SupertonicTextToSpeechService`, `PocketTextToSpeechService`, `PiperTextToSpeechService`, Tiny-Voca models |
 | Voice Cloning | `VoiceCloningService` | `PocketVoiceCloningService`, `ChatterboxVoiceCloningService` |
 | Music & Sound Effects | `AudioGenerationService` | `MusicGenSmallService`, `StableAudioService` (Small SFX and Small Music) |
@@ -14,6 +14,9 @@ A JavaFX desktop app for local, offline speech and audio generation. It has four
 | Engine | Used for | Source | Languages / voices | License |
 | --- | --- | --- | --- | --- |
 | [Whistle](https://huggingface.co/Cactus-Compute/whistle) (Cactus Compute) | STT | 16.9 MB `whistle.cact`, run by the [Cactus runtime](https://huggingface.co/Cactus-Compute/cactus) | English, German, French, Spanish, Italian, Dutch, Polish | Apache 2.0 (model and engine) |
+| [Vosk Small](https://alphacephei.com/vosk/models) | STT | `vosk-model-small-en-us-0.15` | US English | Apache 2.0 (model and engine) |
+| [Moonshine Tiny](https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8) | STT | int8 ONNX export via Sherpa-ONNX and Silero VAD | English | MIT (model and Silero VAD); Apache 2.0 (Sherpa-ONNX) |
+| [Whisper Tiny](https://huggingface.co/openai/whisper-tiny) | STT | [int8 ONNX export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny) via Sherpa-ONNX and Silero VAD | Arabic and English; automatic detection | MIT (model and Silero VAD); Apache 2.0 (Sherpa-ONNX) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | TTS | [ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (int8) | US and GB English voices | Apache 2.0 |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (Supertone) | TTS | Official ONNX | 31 languages | Model: OpenRAIL-M (use-based restrictions). Sample code: MIT |
 | [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) (Kyutai) | TTS + cloning | [ONNX export](https://huggingface.co/KevinAHM/pocket-tts-onnx) (int8). Voices from [kyutai/pocket-tts-without-voice-cloning](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) | English, French, German, Spanish, Italian, Portuguese; 27 voices | CC-BY-4.0 (attribution required) |
@@ -61,17 +64,24 @@ You only need Java 17+ and Maven. There is no Python, espeak, CUDA or separate r
 
 - All TTS, cloning, music and sound-effects engines run in-process on ONNX Runtime for Java. Its native libraries ship inside the Maven dependency.
 - Whistle runs on the prebuilt Cactus CPU runtime (`cactus.exe` on Windows, `cactus` on Linux/macOS), which the app downloads and calls as a subprocess. Runtime 4.1.0 is pinned to revision `4e822c9036be2eb0e47ef556df32a818bb1572ef`, under `Cactus-Compute/cactus/releases/4.1.0/<platform>/`. The weights remain at `Cactus-Compute/whistle/whistle.cact`.
+- Vosk runs in-process using the native libraries in its Maven package; its English model is downloaded from alphacephei.com.
+- Moonshine Tiny English and multilingual Whisper Tiny run on the CPU in separate JVMs with Sherpa-ONNX and Silero VAD, avoiding conflicts with the app's ONNX/DirectML runtime. Each model and its platform-specific runtime download on first use; the runtime and VAD are checked against pinned SHA-256 digests. The Maven build obtains the small Sherpa Java API from JitPack.
+- Select **Live** for partial text during microphone recording with Vosk, Moonshine or Whisper, or **After recording** for recorded/file transcription. Moonshine and Whisper simulate streaming by repeatedly decoding VAD speech segments; partials can change and CPU latency varies. They do not provide word timestamps.
+- Whisper Tiny supports explicit Arabic or English selection, or automatic language detection per speech segment. Tiny trades accuracy for size; Arabic quality and auto-detection can be limited, especially with dialects or noise. Mixed-language auto-detection may report an unknown language.
 - Whistle runtime upgrades use a separate cache directory (`whistle/runtime-4.1.0/<platform>/`), preserving cached weights and old `needle` binaries. The new runtime downloads automatically on first STT use; deleting the model cache is unnecessary.
 - These parts are written in pure Java:
   - BPE (Chatterbox, Stable Audio T5Gemma) and SentencePiece (Pocket, MusicGen T5) tokenizers
   - SafeTensors and NumPy `.npy` readers
   - English grapheme-to-phoneme conversion, with a misaki-to-espeak phoneme mapping for Piper
   - Arabic Tiny-Voca text front end, CATT diacritizer inference, and code-switching English G2P
-- Model files are downloaded from Hugging Face the first time each model is used. They are cached in `~/.stt-tts/models`.
+- Model files are downloaded on first use and cached in `~/.stt-tts/models`.
 
 | Model | Download size |
 | --- | --- |
 | Whistle + engine | ~18 MB |
+| Vosk Small English | ~40 MB |
+| Moonshine Tiny English + VAD | ~119 MiB, plus an 8–13 MB platform runtime |
+| Whisper Tiny multilingual + VAD | ~102 MiB, plus an 8–13 MB platform runtime |
 | Kokoro-82M (int8) + dictionaries | ~100 MB |
 | Supertonic 3 | ~400 MB |
 | Pocket TTS (int8) | ~120 MB per language (French ~290 MB), plus 38 MB for the cloning encoder |
@@ -202,10 +212,13 @@ mvn test -Dtest=ModelsIntegrationTest -Dstttts.integration=true  # real models (
 mvn test -Dtest=TinyVocaModelsIntegrationTest -Dstttts.integration=true # real Tiny-Voca models
 mvn test -Dtest=MusicGenIntegrationTest,StableAudioIntegrationTest -Dstttts.integration=true
 mvn test -Dtest=McpModelsIntegrationTest -Dstttts.integration=true  # real speech/music/SFX through HTTP MCP
+mvn test -Dtest=VoskSpeechToTextServiceTest -Dstttts.integration=true # Vosk download, offline and streaming
+mvn test -Dtest=MoonshineSpeechToTextServiceTest -Dstttts.integration=true # Moonshine download, offline and live
+mvn test -Dtest=WhisperSpeechToTextServiceTest -Dstttts.integration=true # Arabic/English Whisper, offline and live
 mvn test -Dtest=GenerationUiTest -Dstttts.ui=true                   # FXML, settings, MCP toggle, shared worker; desktop required
 ```
 
-The speech integration tests download their models and synthesize speech. The main model test checks Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone) by transcribing with Whistle. The Tiny-Voca test synthesizes Arabic, Arabic/English code-switching and English speech with the published ONNX models. The Chatterbox test runs twice to measure the warm (already loaded) timing.
+The speech integration tests download their models and synthesize speech. The main model test checks Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone) by transcribing with Whistle. The Tiny-Voca test synthesizes Arabic, Arabic/English code-switching and English speech with the published ONNX models. The Whisper test also downloads Tiny-Voca Arabic and CATT to synthesize its Arabic input. The Chatterbox test runs twice to measure the warm (already loaded) timing.
 
 Audio-generation integration tests download their models and check sample rate, requested duration, finite non-silent PCM and (MusicGen) seed repeatability. They are structural tests, not a judgment of music quality or prompt adherence. Running them implies accepting the respective model licenses.
 
@@ -223,6 +236,10 @@ net.talaatharb.stttts
 ├── config/                       AppModule (service lists, audio, model store), AppSettings (saved preferences)
 ├── service/                      speech and audio-generation interfaces + request/result records
 ├── stt/whistle/                  Whistle via the version-pinned Cactus runtime
+├── stt/vosk/                     Vosk Small offline and streaming recognition
+├── stt/moonshine/                Moonshine Tiny via isolated Sherpa-ONNX and Silero VAD
+├── stt/whisper/                  Multilingual Whisper Tiny via isolated Sherpa-ONNX and Silero VAD
+├── stt/sherpa/                   Shared isolated worker, native runtime and simulated streaming
 ├── tts/kokoro/                   Kokoro + pure Java English G2P
 ├── tts/supertonic/               Supertonic 3
 ├── tts/pocket/                   Pocket TTS engine (shared with cloning), SentencePiece, SafeTensors, NumPy
@@ -244,24 +261,24 @@ Unchecked items are future work. The research notes below come from checking the
 
 ### More speech-to-text engines
 
-- [ ] **Moonshine** ([moonshine-ai](https://huggingface.co/moonshine-ai), [ONNX](https://huggingface.co/onnx-community/moonshine-base-ONNX))
+- [x] **Moonshine Tiny English** ([moonshine-ai](https://huggingface.co/moonshine-ai), [ONNX export](https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8))
   - Tiny (27M) and Base (61M) English models are MIT. Streaming variants (tiny/small/medium, plus ja/de/es/vi/zh) are also MIT.
   - **The non-English Tiny/Base models (ar, ja, ko, uk, vi, zh, es) use the non-commercial Moonshine Community License.**
-  - Good fit: it takes raw 16 kHz audio, so no mel frontend is needed. It is an encoder plus a KV-cached decoder, the same loop as Chatterbox's LM. The tokenizer is a HF `tokenizer.json`, so the existing BPE code may be reusable.
-  - Caveats:
-    - Keep segments under ~30 s.
-    - Cap decoder steps (about 6 tokens per second of audio).
-    - It hallucinates on silence, so add a VAD such as [Silero VAD](https://github.com/snakers4/silero-vad) (MIT, ~2 MB ONNX) to split the audio first.
-- [ ] **Vosk** ([alphacephei](https://alphacephei.com/vosk/))
+  - The current integration uses the English Tiny model, with Silero VAD splitting speech into segments of at most 15 seconds. Other variants are not integrated.
+- [x] **Vosk** ([alphacephei](https://alphacephei.com/vosk/))
   - Available from Maven Central as `com.alphacephei:vosk` (0.3.45, Apache 2.0). It uses JNA, with native libraries for Windows, Linux and macOS inside the jar, so nothing needs installing.
-  - Models are zip files from alphacephei.com, not Hugging Face, so the downloader needs zip support. The small English model is ~40 MB. Licenses vary per model (most are Apache 2.0).
+  - The small English model is ~40 MB. Licenses vary per model (most are Apache 2.0); only the English model is currently integrated.
   - Strengths: true streaming with word timestamps, and 20+ languages. Weakness: Kaldi-era accuracy, noticeably below Whisper or Moonshine.
   - The project has had few releases recently.
-- [ ] **Sherpa-ONNX** ([k2-fsa](https://github.com/k2-fsa/sherpa-onnx), Apache 2.0)
-  - Its Java bindings are **not on Maven Central**. They ship as `sherpa-onnx-jvm-<v>.jar` plus a per-platform native jar on GitHub releases, so the app would download the native jar at runtime.
-  - It bundles its own `onnxruntime` library, which may clash with ONNX Runtime Java (and the DirectML swap) in the same process. Test this, or load it in a separate class loader or subprocess.
+- [x] **Sherpa-ONNX** ([k2-fsa](https://github.com/k2-fsa/sherpa-onnx), Apache 2.0)
+  - Java bindings are available from [JitPack](https://k2-fsa.github.io/sherpa/onnx/java-api/index.html) or as a JVM jar and per-platform native jars on GitHub releases. The all-platform dependency is about 95 MB compressed.
+  - It bundles its own `onnxruntime` library, so Moonshine and Whisper run in a separate subprocess from ONNX Runtime Java (and the DirectML swap).
   - Alternative: run its models (Zipformer transducer, Paraformer, SenseVoice) directly with ONNX Runtime Java. That needs a Kaldi-compatible fbank feature extractor and transducer greedy search written in Java.
   - Model licenses vary (for example, SenseVoice uses the FunASR model license). Check each one.
+- [x] **Whisper Tiny** ([OpenAI](https://huggingface.co/openai/whisper-tiny)): multilingual, including Arabic; the tiny model trades accuracy for size. Live mode uses VAD and repeated decoding rather than intrinsic streaming.
+- [ ] **Qwen3-ASR 0.6B** ([Qwen](https://huggingface.co/Qwen/Qwen3-ASR-0.6B)): supports English and Arabic and streaming, but is substantially larger than Vosk or Moonshine Tiny. CPU latency needs measurement.
+- [ ] **Parakeet TDT 0.6B v3** ([NVIDIA](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)): 600M parameters and 25 European languages, including English but not Arabic. Live use requires a suitable streaming or chunking runtime.
+- [ ] **Kyutai STT 1B** ([Kyutai](https://huggingface.co/kyutai/stt-1b-en_fr)): streaming English/French model with a 0.5-second model delay, but approximately 1B parameters; actual latency depends on hardware.
 - [ ] **Chatterbox as STT: not possible.** Chatterbox is a TTS model only; its speech tokenizer produces acoustic tokens, not text.
 
 ### Chatterbox as a TTS engine

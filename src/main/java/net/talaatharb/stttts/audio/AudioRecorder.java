@@ -3,6 +3,8 @@ package net.talaatharb.stttts.audio;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.function.BiConsumer;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
@@ -30,6 +32,10 @@ public class AudioRecorder {
     }
 
     public synchronized void start() throws LineUnavailableException {
+        start(null);
+    }
+
+    public synchronized void start(BiConsumer<byte[], Integer> onAudio) throws LineUnavailableException {
         if (line != null) {
             throw new IllegalStateException("Already recording");
         }
@@ -57,12 +63,14 @@ public class AudioRecorder {
         buffer = new ByteArrayOutputStream();
         TargetDataLine active = line;
         ByteArrayOutputStream sink = buffer;
-        worker = new Thread(() -> capture(active, sink), "audio-recorder");
+        int rate = sampleRate;
+        worker = new Thread(() -> capture(active, sink, rate, onAudio), "audio-recorder");
         worker.setDaemon(true);
         worker.start();
     }
 
-    private void capture(TargetDataLine active, ByteArrayOutputStream sink) {
+    private void capture(TargetDataLine active, ByteArrayOutputStream sink, int rate,
+            BiConsumer<byte[], Integer> onAudio) {
         byte[] chunk = new byte[4096];
         while (active.isOpen()) {
             int read = active.read(chunk, 0, chunk.length);
@@ -74,6 +82,9 @@ public class AudioRecorder {
             }
             synchronized (sink) {
                 sink.write(chunk, 0, read);
+            }
+            if (onAudio != null) {
+                onAudio.accept(Arrays.copyOf(chunk, read), rate);
             }
             ByteBuffer samples = ByteBuffer.wrap(chunk, 0, read).order(ByteOrder.LITTLE_ENDIAN);
             int peak = 0;

@@ -31,8 +31,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import net.talaatharb.stttts.audio.AudioClip;
 import net.talaatharb.stttts.audio.WavIO;
 import net.talaatharb.stttts.config.AppSettings;
+import net.talaatharb.stttts.model.HuggingFaceDownloader;
+import net.talaatharb.stttts.model.ModelStore;
 import net.talaatharb.stttts.model.ProgressListener;
 import net.talaatharb.stttts.service.*;
+import net.talaatharb.stttts.stt.whisper.WhisperSpeechToTextService;
 import net.talaatharb.stttts.ui.TaskRunner;
 
 class LocalMcpServerTest {
@@ -41,7 +44,8 @@ class LocalMcpServerTest {
     @TempDir Path temp;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final RecordingRunner runner = new RecordingRunner();
-    private final StubStt stt = new StubStt();
+    private final StubStt stt = new StubStt("whistle");
+    private final StubStt vosk = new StubStt("vosk-small-en");
     private final StubTts kokoro = new StubTts("kokoro");
     private final StubTts piper = new StubTts("piper");
     private final StubGeneration music = new StubGeneration("musicgen-small");
@@ -60,7 +64,8 @@ class LocalMcpServerTest {
 
     private LocalMcpServer createServer(AppSettings settings) {
         return new LocalMcpServer(settings,
-                new AudioMcpTools(settings, stt, List.of(kokoro, piper), List.of(music, stableMusic, sfx), runner));
+                new AudioMcpTools(settings, List.of(stt, vosk), List.of(kokoro, piper),
+                        List.of(music, stableMusic, sfx), runner));
     }
 
     @AfterEach
@@ -155,20 +160,57 @@ class LocalMcpServerTest {
     @Test
     void honorsConfiguredDefaultsAndPerCallModelOverrides() throws Exception {
         Path file = temp.resolve("configured.properties");
-        Files.writeString(file, "mcp.tts.model=piper\nmcp.music.model=stable-audio-3-music\n");
+        Files.writeString(file, "mcp.stt.model=vosk-small-en\nmcp.tts.model=piper\n"
+                + "mcp.music.model=stable-audio-3-music\n");
         server.close();
         server = createServer(new AppSettings(file));
         server.start(0, TOKEN);
         JsonNode catalog = tool("list_models", JSON.createObjectNode());
         assertEquals("piper", catalog.at("/result/structuredContent/defaults/tts").asText());
         assertEquals("stable-audio-3-music", catalog.at("/result/structuredContent/defaults/music").asText());
-        assertEquals(6, catalog.at("/result/structuredContent/models").size());
+        assertEquals(7, catalog.at("/result/structuredContent/models").size());
+        String wav = Base64.getEncoder().encodeToString(WavIO.toWavBytes(audio()));
+        assertEquals("vosk-small-en", tool("transcribe", JSON.createObjectNode().put("audio_base64", wav))
+                .at("/result/structuredContent/model").asText());
+        assertNotNull(vosk.audio);
+        assertEquals("whistle", tool("transcribe", JSON.createObjectNode().put("audio_base64", wav)
+                .put("model", "whistle")).at("/result/structuredContent/model").asText());
         assertEquals("piper", tool("synthesize", JSON.createObjectNode().put("text", "hello"))
                 .at("/result/structuredContent/model").asText());
         assertEquals("kokoro", tool("synthesize", JSON.createObjectNode().put("text", "hello").put("model", "kokoro"))
                 .at("/result/structuredContent/model").asText());
         assertEquals("stable-audio-3-music", tool("generate_music", JSON.createObjectNode().put("prompt", "piano")
                 .put("accept_license", true)).at("/result/structuredContent/model").asText());
+    }
+
+    @Test
+    void advertisesWhisperAndPassesArabicSelection() throws Exception {
+        var whisper = new WhisperSpeechToTextService(new ModelStore(temp), new HuggingFaceDownloader()) {
+            @Override public boolean isInstalled() { return true; }
+            @Override public Transcription transcribe(AudioClip audio, TranscriptionRequest request,
+                    ProgressListener progress) {
+                assertEquals("ar", request.language());
+                return new Transcription("مرحبا", "ar", List.of(), Duration.ZERO);
+            }
+        };
+        server.close();
+        server = new LocalMcpServer(new AppSettings(temp.resolve("settings.properties")),
+                new AudioMcpTools(new AppSettings(temp.resolve("settings.properties")), List.of(stt, whisper),
+                        List.of(kokoro, piper), List.of(music, stableMusic, sfx), runner));
+        server.start(0, TOKEN);
+        JsonNode models = tool("list_models", JSON.createObjectNode()).at("/result/structuredContent/models");
+        JsonNode entry = null;
+        for (JsonNode model : models) {
+            if (model.path("id").asText().equals(whisper.id())) entry = model;
+        }
+        assertNotNull(entry);
+        assertFalse(entry.path("word_timestamps").asBoolean(true));
+        assertTrue(entry.path("languages").toString().contains("\"ar\""));
+        String wav = Base64.getEncoder().encodeToString(WavIO.toWavBytes(audio()));
+        JsonNode result = tool("transcribe", JSON.createObjectNode().put("audio_base64", wav)
+                .put("model", whisper.id()).put("language", "ar"));
+        assertEquals("مرحبا", result.at("/result/structuredContent/text").asText());
+        assertEquals("ar", result.at("/result/structuredContent/language").asText());
     }
 
     @Test
@@ -420,7 +462,7 @@ class LocalMcpServerTest {
     private static class StubStt extends StubModel implements SpeechToTextService {
         AudioClip audio;
         TranscriptionRequest request;
-        StubStt() { super("whistle"); }
+        StubStt(String id) { super(id); }
         public List<Language> languages() { return List.of(Language.AUTO, new Language("en", "English")); }
         public Transcription transcribe(AudioClip audio, TranscriptionRequest request, ProgressListener progress) {
             this.audio = audio;

@@ -59,14 +59,14 @@ public class AudioMcpTools {
             Map.entry("timestamps", "word_timestamps"), Map.entry("download", "allow_download"),
             Map.entry("license_accepted", "accept_license"), Map.entry("accept_licence", "accept_license"));
     private final AppSettings settings;
-    private final SpeechToTextService stt;
+    private final List<SpeechToTextService> stt;
     private final List<TextToSpeechService> tts;
     private final List<AudioGenerationService> generation;
     private final TaskRunner runner;
     private final ArrayNode definitions = JSON.createArrayNode();
 
     @Inject
-    public AudioMcpTools(AppSettings settings, SpeechToTextService stt, List<TextToSpeechService> tts,
+    public AudioMcpTools(AppSettings settings, List<SpeechToTextService> stt, List<TextToSpeechService> tts,
             List<AudioGenerationService> generation, TaskRunner runner) {
         this.settings = settings;
         this.stt = stt;
@@ -154,7 +154,7 @@ public class AudioMcpTools {
     }
 
     public void validateDefaults() {
-        select(List.of(stt), settings.mcpModel("stt"));
+        select(stt, settings.mcpModel("stt"));
         select(tts, settings.mcpModel("tts"));
         for (String kind : List.of("music", "sfx")) {
             AudioGenerationService service = select(generation, settings.mcpModel(kind));
@@ -183,7 +183,7 @@ public class AudioMcpTools {
     private ObjectNode execute(String name, Call call, ProgressListener progress) throws IOException {
         if ("transcribe".equals(name)) {
             AudioClip audio = decodeWav(call.required("audio_base64", 12 * 1024 * 1024));
-            SpeechToTextService service = resolve(call, List.of(stt), "stt", any -> true);
+            SpeechToTextService service = resolve(call, stt, "stt", any -> true);
             String language = sttLanguage(call, service);
             checkDownload(service, call);
             Transcription result = service.transcribe(audio,
@@ -381,7 +381,11 @@ public class AudioMcpTools {
             defaults.put(kind, settings.mcpModel(kind));
         }
         ArrayNode models = data.putArray("models");
-        describe(models, stt, "stt").set("languages", JSON.valueToTree(stt.languages()));
+        for (SpeechToTextService service : stt) {
+            ObjectNode entry = describe(models, service, "stt");
+            entry.put("word_timestamps", service.supportsWordTimestamps());
+            entry.set("languages", JSON.valueToTree(service.languages()));
+        }
         for (TextToSpeechService service : tts) {
             ObjectNode entry = describe(models, service, "tts");
             entry.set("voices", JSON.valueToTree(service.voices()));

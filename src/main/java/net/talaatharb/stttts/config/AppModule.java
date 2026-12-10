@@ -21,6 +21,9 @@ import net.talaatharb.stttts.generation.musicgen.MusicGenSmallService;
 import net.talaatharb.stttts.generation.stableaudio.StableAudioModels;
 import net.talaatharb.stttts.generation.stableaudio.StableAudioService;
 import net.talaatharb.stttts.stt.whistle.WhistleSpeechToTextService;
+import net.talaatharb.stttts.stt.vosk.VoskSpeechToTextService;
+import net.talaatharb.stttts.stt.moonshine.MoonshineSpeechToTextService;
+import net.talaatharb.stttts.stt.whisper.WhisperSpeechToTextService;
 import net.talaatharb.stttts.tts.kokoro.KokoroTextToSpeechService;
 import net.talaatharb.stttts.tts.piper.PiperTextToSpeechService;
 import net.talaatharb.stttts.tts.pocket.PocketTextToSpeechService;
@@ -50,6 +53,14 @@ public class AppModule extends AbstractModule {
         bind(AudioPlayer.class).in(Singleton.class);
         bind(AudioRecorder.class).in(Singleton.class);
         bind(SpeechToTextService.class).to(WhistleSpeechToTextService.class);
+    }
+
+    @Provides
+    @Singleton
+    List<SpeechToTextService> speechToTextServices(WhistleSpeechToTextService whistle,
+            VoskSpeechToTextService vosk, MoonshineSpeechToTextService moonshine,
+            WhisperSpeechToTextService whisper) {
+        return List.of(whistle, vosk, moonshine, whisper);
     }
 
     /** Text to speech engines in the order they are offered in the UI. */

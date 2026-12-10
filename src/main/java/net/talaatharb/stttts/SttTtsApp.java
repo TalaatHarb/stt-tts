@@ -123,7 +123,8 @@ public class SttTtsApp extends Application {
         injector.getInstance(LocalMcpServer.class).close();
         injector.getInstance(TaskRunner.class).shutdown();
         injector.getInstance(AudioPlayer.class).stop();
-        injector.getInstance(SpeechToTextService.class).close();
+        injector.getInstance(Key.get(new TypeLiteral<List<SpeechToTextService>>() {
+        })).forEach(SpeechToTextService::close);
         injector.getInstance(Key.get(new TypeLiteral<List<VoiceCloningService>>() {
         })).forEach(VoiceCloningService::close);
         injector.getInstance(Key.get(new TypeLiteral<List<TextToSpeechService>>() {

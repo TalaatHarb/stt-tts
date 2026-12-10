@@ -1,5 +1,6 @@
 package net.talaatharb.stttts.ui;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import javafx.animation.AnimationTimer;
@@ -39,18 +40,28 @@ final class RecordingControl {
             stop();
             return;
         }
+        start(null);
+    }
+
+    boolean isActive() {
+        return active;
+    }
+
+    boolean start(BiConsumer<byte[], Integer> onAudio) {
         if (recorder.isRecording()) {
             UiSupport.error("Microphone busy", "Another tab is recording. Stop that recording first.");
-            return;
+            return false;
         }
         try {
-            recorder.start();
+            recorder.start(onAudio);
             active = true;
             button.setText("Stop recording");
             button.getStyleClass().add("recording");
             meter.start();
+            return true;
         } catch (Exception e) {
             UiSupport.error("Could not open the microphone", e.getMessage());
+            return false;
         }
     }
 

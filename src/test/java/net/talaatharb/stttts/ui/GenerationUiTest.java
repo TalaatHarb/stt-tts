@@ -89,6 +89,9 @@ class GenerationUiTest {
                 assertFalse(controller.mcpEnabledProperty().get());
                 TabPane tabs = (TabPane) root.lookupAll(".tab-pane").stream().findFirst().orElseThrow();
                 assertEquals(4, tabs.getTabs().size());
+                Parent stt = (Parent) tabs.getTabs().get(0).getContent();
+                assertEquals(4, ((ComboBox<?>) stt.lookup("#engineCombo")).getItems().size());
+                assertEquals(2, ((ComboBox<?>) stt.lookup("#modeCombo")).getItems().size());
                 Parent generation = (Parent) tabs.getTabs().get(3).getContent();
                 ComboBox<?> engines = (ComboBox<?>) generation.lookup("#engineCombo");
                 CheckBox accepted = (CheckBox) generation.lookup("#licenseAccepted");

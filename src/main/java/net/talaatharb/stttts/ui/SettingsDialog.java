@@ -36,12 +36,12 @@ import net.talaatharb.stttts.service.TextToSpeechService;
 public class SettingsDialog {
     private final AppSettings settings;
     private final LocalMcpServer server;
-    private final SpeechToTextService stt;
+    private final List<SpeechToTextService> stt;
     private final List<TextToSpeechService> tts;
     private final List<AudioGenerationService> generation;
 
     @Inject
-    public SettingsDialog(AppSettings settings, LocalMcpServer server, SpeechToTextService stt,
+    public SettingsDialog(AppSettings settings, LocalMcpServer server, List<SpeechToTextService> stt,
             List<TextToSpeechService> tts, List<AudioGenerationService> generation) {
         this.settings = settings;
         this.server = server;
@@ -88,7 +88,7 @@ public class SettingsDialog {
         Button copyUrl = new Button("Copy URL");
         copyUrl.setOnAction(event -> copy(endpoint.getText()));
         grid.addRow(2, new Label("Endpoint (localhost only)"), new HBox(8, endpoint, copyUrl));
-        ComboBox<SpeechToTextService> sttModel = models("stt", List.of(stt), running);
+        ComboBox<SpeechToTextService> sttModel = models("stt", stt, running);
         ComboBox<TextToSpeechService> ttsModel = models("tts", tts, running);
         ComboBox<AudioGenerationService> musicModel = models("music",
                 generation.stream().filter(model -> !model.id().endsWith("-sfx")).toList(), running);

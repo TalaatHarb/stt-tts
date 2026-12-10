@@ -17,13 +17,14 @@
     <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
     <HBox spacing="8" alignment="CENTER_LEFT">
         <Label text="Engine:" styleClass="field-label"/>
-        <Label fx:id="engineLabel" styleClass="engine-name"/>
+        <ComboBox fx:id="engineCombo" prefWidth="240"/>
         <Label fx:id="modelStatus" styleClass="muted"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button text="Download model" onAction="#onInstall"/>
     </HBox>
     <HBox spacing="8" alignment="CENTER_LEFT">
         <Label text="Audio:" styleClass="field-label"/>
+        <ComboBox fx:id="modeCombo" prefWidth="190"/>
         <Button fx:id="recordButton" text="Record"/>
         <ProgressBar fx:id="levelMeter" prefWidth="120"/>
         <Button text="Open audio file..." onAction="#onOpen"/>
