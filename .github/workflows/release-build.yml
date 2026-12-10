@@ -69,12 +69,21 @@ jobs:
             --main-class net.talaatharb.stttts.SttTtsLauncher `
             --app-version $appVersion `
             --vendor "Talaat Harb" `
+            --jlink-options "--strip-debug --no-header-files --no-man-pages" `
             --dest $imageDestination
           if ($LASTEXITCODE -ne 0) {
             throw "jpackage failed with exit code $LASTEXITCODE"
           }
           if (-not (Test-Path (Join-Path $imageDestination "$appName\$appName.exe"))) {
             throw "Packaged Windows executable was not created"
+          }
+          $java = Join-Path $imageDestination "$appName\runtime\bin\java.exe"
+          if (-not (Test-Path $java)) {
+            throw "Packaged Java launcher is missing; Sherpa transcription requires it"
+          }
+          & $java -version
+          if ($LASTEXITCODE -ne 0) {
+            throw "Packaged Java launcher failed with exit code $LASTEXITCODE"
           }
 
           $portableArchive = "target\stt-tts-$version-Windows-portable.zip"

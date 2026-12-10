@@ -204,6 +204,10 @@ mvn package
 java -jar target/stt-tts-*-jar-with-dependencies.jar
 ```
 
+The Windows portable app bundles its own Java runtime. Its image must retain `runtime\bin\java.exe`:
+Moonshine and Whisper launch isolated Sherpa workers with it. Older portable images that omit this
+file need to be rebuilt; alternatively, run the JAR with an installed Java runtime.
+
 ## Tests
 
 ```
@@ -215,10 +219,12 @@ mvn test -Dtest=McpModelsIntegrationTest -Dstttts.integration=true  # real speec
 mvn test -Dtest=VoskSpeechToTextServiceTest -Dstttts.integration=true # Vosk download, offline and streaming
 mvn test -Dtest=MoonshineSpeechToTextServiceTest -Dstttts.integration=true # Moonshine download, offline and live
 mvn test -Dtest=WhisperSpeechToTextServiceTest -Dstttts.integration=true # Arabic/English Whisper, offline and live
+mvn test -Dtest=PortableSherpaIntegrationTest -Dstttts.portable.integration=true # Windows jpackage; run mvn package first
+mvn test -Dtest=JavaFxSherpaIntegrationTest -Dstttts.javafx.integration=true # Maven JavaFX launch, no microphone
 mvn test -Dtest=GenerationUiTest -Dstttts.ui=true                   # FXML, settings, MCP toggle, shared worker; desktop required
 ```
 
-The speech integration tests download their models and synthesize speech. The main model test checks Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone) by transcribing with Whistle. The Tiny-Voca test synthesizes Arabic, Arabic/English code-switching and English speech with the published ONNX models. The Whisper test also downloads Tiny-Voca Arabic and CATT to synthesize its Arabic input. The Chatterbox test runs twice to measure the warm (already loaded) timing.
+The speech integration tests download their models and synthesize speech. The main model test checks Kokoro, Supertonic, Pocket TTS, Piper and Chatterbox (plus a Pocket clone) by transcribing with Whistle. The Tiny-Voca test synthesizes Arabic, Arabic/English code-switching and English speech with the published ONNX models. The Whisper test also downloads Tiny-Voca Arabic and CATT to synthesize its Arabic input. The Windows portable test builds an application image and runs both Sherpa models in recorded and simulated live modes. The Chatterbox test runs twice to measure the warm (already loaded) timing.
 
 Audio-generation integration tests download their models and check sample rate, requested duration, finite non-silent PCM and (MusicGen) seed repeatability. They are structural tests, not a judgment of music quality or prompt adherence. Running them implies accepting the respective model licenses.
 

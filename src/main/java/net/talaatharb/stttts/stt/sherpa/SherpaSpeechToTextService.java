@@ -227,12 +227,23 @@ public abstract class SherpaSpeechToTextService implements LiveSpeechToTextServi
     }
 
     private Process startWorker(String input, String language) throws IOException {
-        String javaExecutable = Path.of(System.getProperty("java.home"), "bin",
-                System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows") ? "java.exe" : "java")
-                .toString();
+        Path javaExecutable = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows") ? "java.exe" : "java");
+        if (!Files.isRegularFile(javaExecutable)) {
+            throw new IOException("Java launcher not found at " + javaExecutable
+                    + ". The bundled runtime must include the Java launcher for " + displayName() + ".");
+        }
         String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"))
                 + java.io.File.pathSeparator + nativeJar().toAbsolutePath();
-        return new ProcessBuilder(javaExecutable, "-Dfile.encoding=UTF-8",
+        String apiJar = System.getProperty("stttts.sherpa.api.jar");
+        if (apiJar != null && !apiJar.isBlank()) {
+            Path api = Path.of(apiJar);
+            if (!Files.isRegularFile(api)) {
+                throw new IOException("Sherpa Java API not found at " + api);
+            }
+            classpath += java.io.File.pathSeparator + api.toAbsolutePath();
+        }
+        return new ProcessBuilder(javaExecutable.toString(), "-Dfile.encoding=UTF-8",
                 "-Dsherpa_onnx.native.path=" + nativeDirectory().toAbsolutePath(),
                 "-cp", classpath, SherpaWorker.class.getName(),
                 directory.toAbsolutePath().toString(), modelKind, language, input).start();

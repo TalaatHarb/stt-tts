@@ -16,6 +16,8 @@
         <javafx.version>21.0.5</javafx.version>
         <jackson.version>2.17.2</jackson.version>
         <onnxruntime.version>1.23.1</onnxruntime.version>
+        <sherpa-onnx.version>v2.0.1</sherpa-onnx.version>
+        <javafx.mainClass>net.talaatharb.stttts.SttTtsApp</javafx.mainClass>
         <!-- Set -Dstttts.integration=true to run the tests that download and execute the real models. -->
         <stttts.integration>false</stttts.integration>
     </properties>
@@ -65,7 +67,7 @@
         <dependency>
             <groupId>com.github.k2-fsa.sherpa-onnx</groupId>
             <artifactId>sherpa-onnx-jvm</artifactId>
-            <version>v2.0.1</version>
+            <version>${sherpa-onnx.version}</version>
         </dependency>
         <!-- ONNX protobuf types for promoting Stable Audio's BF16 decoder to portable FP32. -->
         <dependency>
@@ -126,7 +128,11 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>net.talaatharb.stttts.SttTtsApp</mainClass>
+                    <mainClass>${javafx.mainClass}</mainClass>
+                    <options>
+                        <!-- The JavaFX plugin excludes this JAR because its version is not a valid module name. -->
+                        <option>-Dstttts.sherpa.api.jar=${settings.localRepository}${file.separator}com${file.separator}github${file.separator}k2-fsa${file.separator}sherpa-onnx${file.separator}sherpa-onnx-jvm${file.separator}${sherpa-onnx.version}${file.separator}sherpa-onnx-jvm-${sherpa-onnx.version}.jar</option>
+                    </options>
                 </configuration>
             </plugin>
             <plugin>
